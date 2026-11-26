@@ -1,13 +1,17 @@
 name: proyecto_huggingface
 channels:
-  - pytorch
   - conda-forge
-  - defaults
 dependencies:
   - python=3.11
-  - pytorch
-  - cpuonly
+  - ffmpeg
   - pip
   - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cpu
       - django
       - transformers
+      - torch
+      - pillow
+      - soundfile
+      - librosa
+      - sentencepiece
+      - timm
