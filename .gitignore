@@ -1,0 +1,43 @@
+# Variables de entorno y entornos virtuales
+.env
+.venv/
+venv/
+env/
+.conda/
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Hugging Face y pesos de modelos (evita subir archivos de varios GB)
+models/
+checkpoints/
+.cache/
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.h5
+
+# Caché y compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+
+# Editores y sistema operativo
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
