@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Multimodal Incident Manager</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #222; background: #f8f9fa; }
+        .card { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+        input[type="text"], input[type="file"], select { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .range-row { display: flex; align-items: center; gap: 1rem; }
+        input[type="range"] { flex: 1; }
+        button { background: #0d6efd; color: #fff; border: none; padding: 0.7rem 1.4rem; border-radius: 4px; font-size: 1rem; cursor: pointer; }
+        button:hover { background: #0b5ed7; }
+        .incident-grid { display: grid; grid-template-columns: 220px 1fr; gap: 1.2rem; align-items: start; }
+        .incident-grid img { width: 100%; border-radius: 6px; object-fit: cover; }
+        .badge { display: inline-block; background: #e9ecef; padding: 0.25rem 0.6rem; border-radius: 4px; font-weight: 600; font-size: 0.9rem; }
+        .pipeline-box { background: #f1f3f5; padding: 0.75rem; border-radius: 4px; font-size: 0.9rem; margin-top: 0.5rem; }
+    </style>
+</head>
+<body>
+
+    <h1>Hotel Incident Report</h1>
+
+    <div class="card">
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="form-group">
+                <label for="room">Room or Location</label>
+                <input type="text" id="room" name="room" placeholder="e.g. Room 204, Lobby, Pool" required>
+            </div>
+
+            <div class="form-group">
+                <label for="image">Incident Photo</label>
+                <input type="file" id="image" name="image" accept="image/*" required>
+            </div>
+
+            <div class="form-group">
+                <label for="audio">Voice Note</label>
+                <input type="file" id="audio" name="audio" accept="audio/*" required>
+            </div>
+
+            <div class="form-group">
+                <label for="language">Audio Language (for Translation)</label>
+                <select id="language" name="language">
+                    <option value="es" selected>Spanish (ES)</option>
+                    <option value="en">English (EN)</option>
+                    <option value="fr">French (FR)</option>
+                    <option value="de">German (DE)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="applied_threshold">Confidence Threshold</label>
+                <div class="range-row">
+                    <input type="range" id="applied_threshold" name="applied_threshold" min="0.1" max="0.9" step="0.05" value="0.5"
+                           oninput="document.getElementById('threshold_val').value = this.value">
+                    <output id="threshold_val">0.5</output>
+                </div>
+            </div>
+
+            <button type="submit">Submit Incident</button>
+        </form>
+    </div>
+
+    <h2>Recent Incidents</h2>
+
+    {% for incident in incidents %}
+        <div class="card incident-grid">
+            <div>
+                <img src="{{ incident.image.url }}" alt="Incident in {{ incident.room }}">
+            </div>
+            <div>
+                <h3>{{ incident.room }} <span class="badge">{{ incident.department|default:"Pending" }}</span></h3>
+                <p><small>{{ incident.created_at|date:"Y-m-d H:i" }} · Threshold: {{ incident.applied_threshold }}{% if incident.confidence %} · Confidence: {{ incident.confidence|floatformat:2 }}{% endif %}</small></p>
+
+                <audio controls src="{{ incident.audio.url }}"></audio>
+
+                <div class="pipeline-box">
+                    <p><strong>1. Image Detection:</strong> {{ incident.image_detection|default:"—" }}</p>
+                    <p><strong>2. Audio Transcription:</strong> {{ incident.audio_transcription|default:"—" }}</p>
+                    <p><strong>3. Unified Text:</strong> {{ incident.unified_text|default:"—" }}</p>
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <p>No incidents reported yet.</p>
+    {% endfor %}
+
+</body>
+</html>
