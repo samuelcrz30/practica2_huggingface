@@ -5,5 +5,5 @@ from . import views
 app_name = 'incidents'
 
 urlpatterns = [
-    path('', views.incident_list, name='incident-list'),
+    path('', views.index, name='index'),
 ]
