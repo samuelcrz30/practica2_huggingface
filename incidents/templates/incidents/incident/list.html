@@ -14,6 +14,16 @@
         input[type="range"] { flex: 1; }
         button { background: #0d6efd; color: #fff; border: none; padding: 0.7rem 1.4rem; border-radius: 4px; font-size: 1rem; cursor: pointer; }
         button:hover { background: #0b5ed7; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .recorder-box { margin-top: 0.5rem; padding: 0.75rem; background: #f1f3f5; border: 1px solid #dee2e6; border-radius: 6px; }
+        .recorder-controls { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+        .btn-rec { background: #dc3545; padding: 0.45rem 0.9rem; font-size: 0.9rem; }
+        .btn-rec:hover { background: #bb2d3b; }
+        .btn-stop { background: #495057; padding: 0.45rem 0.9rem; font-size: 0.9rem; }
+        .btn-stop:hover { background: #343a40; }
+        .rec-status { font-size: 0.88rem; color: #495057; font-weight: 500; }
+        .rec-status.active { color: #dc3545; font-weight: 600; }
+        #audio-preview { width: 100%; margin-top: 0.6rem; display: none; }
         .incident-grid { display: grid; grid-template-columns: 220px 1fr; gap: 1.2rem; align-items: start; }
         .incident-grid img { width: 100%; border-radius: 6px; object-fit: cover; }
         .badge { display: inline-block; background: #e9ecef; padding: 0.25rem 0.6rem; border-radius: 4px; font-weight: 600; font-size: 0.9rem; }
@@ -25,7 +35,7 @@
     <h1>Hotel Incident Report</h1>
 
     <div class="card">
-        <form method="post" enctype="multipart/form-data">
+        <form id="incident-form" method="post" enctype="multipart/form-data">
             {% csrf_token %}
 
             {% if form.errors %}
@@ -45,8 +55,17 @@
             </div>
 
             <div class="form-group">
-                <label for="{{ form.audio.id_for_label }}">Voice Note</label>
+                <label for="{{ form.audio.id_for_label }}">Voice Note (Upload or Record)</label>
                 {{ form.audio }}
+
+                <div class="recorder-box">
+                    <div class="recorder-controls">
+                        <button type="button" id="record-btn" class="btn-rec">● Record Audio</button>
+                        <button type="button" id="stop-btn" class="btn-stop" disabled>■ Stop</button>
+                        <span id="record-status" class="rec-status">Ready to record from microphone</span>
+                    </div>
+                    <audio id="audio-preview" controls></audio>
+                </div>
             </div>
 
             <div class="form-group">
@@ -58,11 +77,11 @@
                 <label for="{{ form.applied_threshold.id_for_label }}">Confidence Threshold</label>
                 <div class="range-row">
                     {{ form.applied_threshold }}
-                    <output id="threshold_val">{{ form.applied_threshold.value|default:"0.5" }}</output>
+                    <output id="threshold_val">{{ form.applied_threshold.value|default:"0.45" }}</output>
                 </div>
             </div>
 
-            <button type="submit">Submit Incident</button>
+            <button type="submit" id="submit-btn">Submit Incident</button>
         </form>
     </div>
 
@@ -71,13 +90,19 @@
     {% for incident in incidents %}
         <div class="card incident-grid">
             <div>
-                <img src="{{ incident.image.url }}" alt="Incident in {{ incident.room }}">
+                {% if incident.image %}
+                    <img src="{{ incident.image.url }}" alt="Incident in {{ incident.room }}">
+                {% else %}
+                    <div style="background:#e9ecef; height:140px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#666; font-size:0.9rem;">No photo</div>
+                {% endif %}
             </div>
             <div>
                 <h3>{{ incident.room }} <span class="badge">{{ incident.department|default:"Pending" }}</span></h3>
                 <p><small>{{ incident.created_at|date:"Y-m-d H:i" }} · Threshold: {{ incident.applied_threshold }}{% if incident.confidence %} · Confidence: {{ incident.confidence|floatformat:2 }}{% endif %}</small></p>
 
-                <audio controls src="{{ incident.audio.url }}"></audio>
+                {% if incident.audio %}
+                    <audio controls src="{{ incident.audio.url }}"></audio>
+                {% endif %}
 
                 <div class="pipeline-box">
                     <p><strong>1. Image Detection:</strong> {{ incident.image_detection|default:"—" }}</p>
@@ -89,6 +114,117 @@
     {% empty %}
         <p>No incidents reported yet.</p>
     {% endfor %}
+
+    <script>
+        // Sincronizar el valor visual del slider de umbral
+        const thresholdInput = document.getElementById("{{ form.applied_threshold.id_for_label }}");
+        const thresholdOutput = document.getElementById("threshold_val");
+        if (thresholdInput && thresholdOutput) {
+            thresholdOutput.textContent = thresholdInput.value;
+            thresholdInput.addEventListener("input", () => {
+                thresholdOutput.textContent = thresholdInput.value;
+            });
+        }
+
+        // Grabación de audio con MediaRecorder e inyección en el input file de Django
+        const audioInput = document.getElementById("{{ form.audio.id_for_label }}");
+        const recordBtn = document.getElementById("record-btn");
+        const stopBtn = document.getElementById("stop-btn");
+        const statusEl = document.getElementById("record-status");
+        const previewEl = document.getElementById("audio-preview");
+
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let timerInterval = null;
+        let secondsElapsed = 0;
+
+        function formatTime(sec) {
+            const mins = String(Math.floor(sec / 60)).padStart(2, "0");
+            const secs = String(sec % 60).padStart(2, "0");
+            return `${mins}:${secs}`;
+        }
+
+        recordBtn.addEventListener("click", async () => {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusEl.textContent = "Microphone recording is not supported in this browser.";
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioChunks = [];
+                mediaRecorder = new MediaRecorder(stream);
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    const mimeType = mediaRecorder.mimeType || "audio/webm";
+                    const ext = mimeType.includes("ogg") ? "ogg" : "webm";
+                    const blob = new Blob(audioChunks, { type: mimeType });
+                    const file = new File([blob], `voice_note.${ext}`, { type: mimeType });
+
+                    // Asignar el archivo grabado al <input type="file"> de Django
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+                    audioInput.files = dataTransfer.files;
+
+                    // Mostrar reproductor de vista previa
+                    previewEl.src = URL.createObjectURL(blob);
+                    previewEl.style.display = "block";
+                    statusEl.classList.remove("active");
+                    statusEl.textContent = `Recorded (${formatTime(secondsElapsed)}) — ready to submit`;
+
+                    // Liberar el micrófono
+                    stream.getTracks().forEach((track) => track.stop());
+                };
+
+                mediaRecorder.start();
+                secondsElapsed = 0;
+                statusEl.classList.add("active");
+                statusEl.textContent = "Recording... 00:00";
+
+                timerInterval = setInterval(() => {
+                    secondsElapsed += 1;
+                    statusEl.textContent = `Recording... ${formatTime(secondsElapsed)}`;
+                }, 1000);
+
+                recordBtn.disabled = true;
+                stopBtn.disabled = false;
+            } catch (err) {
+                statusEl.textContent = "Microphone access denied or unavailable.";
+            }
+        });
+
+        stopBtn.addEventListener("click", () => {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+                clearInterval(timerInterval);
+                recordBtn.disabled = false;
+                stopBtn.disabled = true;
+            }
+        });
+
+        // Si el usuario sube un archivo manual desde disco, actualizar también la vista previa
+        audioInput.addEventListener("change", () => {
+            if (audioInput.files && audioInput.files[0]) {
+                previewEl.src = URL.createObjectURL(audioInput.files[0]);
+                previewEl.style.display = "block";
+                statusEl.classList.remove("active");
+                statusEl.textContent = `File selected: ${audioInput.files[0].name}`;
+            }
+        });
+
+        // Feedback visual al enviar mientras los modelos procesan en CPU
+        document.getElementById("incident-form").addEventListener("submit", () => {
+            const submitBtn = document.getElementById("submit-btn");
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Processing with AI models...";
+        });
+    </script>
 
 </body>
 </html>
