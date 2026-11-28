@@ -4,8 +4,8 @@ from django.db import models
 class Incident(models.Model):
     # User inputs
     room = models.CharField(max_length=100)
-    image = models.ImageField(upload_to="incidents/images/")
-    audio = models.FileField(upload_to="incidents/audios/")
+    image = models.ImageField(upload_to="incidents/images/", blank=True, null=True)
+    audio = models.FileField(upload_to="incidents/audios/", blank=True, null=True)
 
     # Pipeline intermediate outputs
     image_detection = models.TextField(blank=True)
