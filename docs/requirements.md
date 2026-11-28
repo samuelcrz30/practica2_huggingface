@@ -26,4 +26,7 @@
    ```bash
    python manage.py runserver
    ```
-   Abre `http://127.0.0.1:8000/` en tu navegador.
+   Abre `http://127.0.0.1:8000/` en tu navegador.  
+   
+
+> **Nota:** La primera incidencia que se envíe tardará unos instantes adicionales mientras se descargan y cargan en memoria los cuatro modelos de IA; las siguientes consultas se procesarán mucho más rápido gracias a la caché en RAM.
