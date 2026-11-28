@@ -13,7 +13,7 @@
 
 1. **Clonar el repositorio:**
    ```bash
-   git clone [https://github.com/samuelcrz30/practica2_huggingface.git](https://github.com/samuelcrz30/practica2_huggingface.git)
+   git clone https://github.com/samuelcrz30/practica2_huggingface.git
    cd practica2_huggingface
    ```
 
